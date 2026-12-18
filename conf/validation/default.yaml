@@ -1,0 +1,11 @@
+allow_empty_text: false
+allow_nulls: false
+min_rows: 100
+allowed_categories:
+  - business
+  - entertainment
+  - politics
+  - sport
+  - tech
+report_path: reports/validation_report.json
+failure_report_path: reports/validation_failure.json

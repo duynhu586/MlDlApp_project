@@ -1,0 +1,41 @@
+defaults:
+  - validation: default
+  - preprocessing: default
+  - features: tfidf
+  - model: logreg
+  - evaluate: default
+  - _self_
+
+seed: 42
+
+data:
+  raw_path: data/raw/bbc-text.csv
+  test_size: 0.25
+  stratify: true
+  categories:
+    - business
+    - entertainment
+    - politics
+    - sport
+    - tech
+
+paths:
+  prepared_dir: data/prepared
+  features_dir: data/features
+  models_dir: models
+  reports_dir: reports
+  metrics_dir: reports/metrics
+  plots_dir: reports/plots
+
+mlflow:
+  tracking_uri: http://127.0.0.1:5000
+  fallback_uri: sqlite:///mlflow_fallback.db
+  experiment_name: bbc-news-classification
+  request_timeout_sec: 1.5
+
+hydra:
+  run:
+    dir: outputs/${now:%Y-%m-%d}/${now:%H-%M-%S}_${hydra.job.name}
+  sweep:
+    dir: multirun/${now:%Y-%m-%d}/${now:%H-%M-%S}
+    subdir: ${hydra.job.num}

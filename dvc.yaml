@@ -1,0 +1,109 @@
+stages:
+  validate:
+    cmd: python src/validate.py
+    deps:
+      - src/validate.py
+      - src/utils/config.py
+      - src/utils/tracking.py
+      - data/raw/bbc-text.csv
+    params:
+      - conf/config.yaml:
+          - data.raw_path
+          - data.categories
+          - paths.reports_dir
+      - conf/validation/default.yaml:
+    outs:
+      - reports/validation_report.json:
+          cache: false
+
+  prepare:
+    cmd: python src/prepare.py
+    deps:
+      - src/prepare.py
+      - src/utils/config.py
+      - src/utils/reproducibility.py
+      - src/utils/tracking.py
+      - data/raw/bbc-text.csv
+      - reports/validation_report.json
+    params:
+      - conf/config.yaml:
+          - seed
+          - data
+          - paths.prepared_dir
+      - conf/preprocessing/default.yaml:
+    outs:
+      - data/prepared
+
+  features:
+    cmd: python src/features.py
+    deps:
+      - src/features.py
+      - src/utils/config.py
+      - src/utils/reproducibility.py
+      - data/prepared
+    params:
+      - conf/config.yaml:
+          - seed
+          - paths.prepared_dir
+          - paths.features_dir
+      - conf/features/tfidf.yaml:
+    outs:
+      - data/features
+
+  train:
+    foreach:
+      logreg:
+        feature_dep: data/features
+      naive_bayes:
+        feature_dep: data/features
+      lstm:
+        feature_dep: data/prepared
+    do:
+      cmd: python src/train.py model=${key}
+      deps:
+        - src/train.py
+        - src/models/lstm_net.py
+        - src/utils/config.py
+        - src/utils/reproducibility.py
+        - src/utils/tracking.py
+        - ${item.feature_dep}
+      params:
+        - conf/config.yaml:
+            - seed
+            - data.categories
+            - paths
+            - mlflow
+        - conf/model/${key}.yaml:
+      outs:
+        - models/${key}
+      metrics:
+        - reports/metrics/${key}_metrics.json:
+            cache: false
+
+  evaluate:
+    cmd: python src/evaluate.py
+    deps:
+      - src/evaluate.py
+      - src/train.py
+      - data/prepared
+      - models/logreg
+      - models/naive_bayes
+      - models/lstm
+    params:
+      - conf/config.yaml:
+          - seed
+          - data.categories
+          - paths
+          - mlflow
+      - conf/evaluate/default.yaml:
+    metrics:
+      - reports/metrics/comparison.json:
+          cache: false
+    plots:
+      - reports/plots/model_comparison.png
+      - reports/plots/confusion_matrices.png
+      - reports/plots/wordclouds.png
+      - reports/plots/lstm_learning_curves.png
+    outs:
+      - reports/error_analysis.csv:
+          cache: false

@@ -1,0 +1,5 @@
+quality_gate_min_accuracy: 0.90
+wordcloud_max_words: 120
+wordcloud_width: 800
+wordcloud_height: 500
+wordcloud_background_color: white
