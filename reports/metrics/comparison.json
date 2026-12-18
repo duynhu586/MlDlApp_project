@@ -1,36 +1,36 @@
 {
   "best_model": "logreg",
-  "best_accuracy": 0.9793233082706767,
-  "best_macro_f1": 0.9792012948292019,
+  "best_accuracy": 0.9830827067669173,
+  "best_macro_f1": 0.982723034793896,
   "quality_gate_min_accuracy": 0.9,
   "quality_gate_passed": true,
   "models": {
     "logreg": {
-      "test_accuracy": 0.9793233082706767,
-      "test_macro_f1": 0.9792012948292019,
-      "test_weighted_f1": 0.9794192579583382,
-      "test_macro_precision": 0.981283422459893,
-      "test_macro_recall": 0.9774665119114182,
-      "cv_accuracy_mean": 0.977423552374756,
-      "cv_accuracy_std": 0.006970369535903959
+      "test_accuracy": 0.9830827067669173,
+      "test_macro_f1": 0.982723034793896,
+      "test_weighted_f1": 0.9831151619625347,
+      "test_macro_precision": 0.9842138693507361,
+      "test_macro_recall": 0.9814269079510222,
+      "cv_accuracy_mean": 0.9767965931271071,
+      "cv_accuracy_std": 0.008067707643926185
     },
     "naive_bayes": {
-      "test_accuracy": 0.956766917293233,
-      "test_macro_f1": 0.954878591687665,
-      "test_weighted_f1": 0.9565525877614384,
-      "test_macro_precision": 0.9643635036005438,
-      "test_macro_recall": 0.9493317697586849,
-      "cv_accuracy_mean": 0.9548313321898227,
-      "cv_accuracy_std": 0.006137532439049389
+      "test_accuracy": 0.9736842105263158,
+      "test_macro_f1": 0.972502025583221,
+      "test_weighted_f1": 0.9737251638531882,
+      "test_macro_precision": 0.9753199986462245,
+      "test_macro_recall": 0.9703020012860142,
+      "cv_accuracy_mean": 0.9749098006742768,
+      "cv_accuracy_std": 0.00441657371374778
     },
     "lstm": {
-      "test_accuracy": 0.9323308270676691,
-      "test_macro_f1": 0.9294765958095439,
-      "test_weighted_f1": 0.9323469633022685,
-      "test_macro_precision": 0.9319912397167552,
-      "test_macro_recall": 0.9282930199209684,
-      "best_val_accuracy": 0.9125,
-      "epochs_trained": 19.0,
+      "test_accuracy": 0.9473684210526315,
+      "test_macro_f1": 0.9461051890576344,
+      "test_weighted_f1": 0.9474649062796617,
+      "test_macro_precision": 0.9495599999432752,
+      "test_macro_recall": 0.9435189760141146,
+      "best_val_accuracy": 0.9458333333333333,
+      "epochs_trained": 20.0,
       "vocab_actual_size": 15000.0
     }
   }
