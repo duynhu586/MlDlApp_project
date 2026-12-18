@@ -239,18 +239,27 @@ def train_lstm_model(
     batch_size = int(cfg.model.batch_size)
     g = torch.Generator().manual_seed(int(cfg.seed))
     tr_loader = DataLoader(
-        TensorDataset(torch.from_numpy(x_tr), torch.from_numpy(tr_labels)),
+        TensorDataset(
+            torch.from_numpy(np.array(x_tr, copy=True)),
+            torch.from_numpy(np.array(tr_labels, copy=True)),
+        ),
         batch_size=batch_size,
         shuffle=True,
         generator=g,
     )
     val_loader = DataLoader(
-        TensorDataset(torch.from_numpy(x_val), torch.from_numpy(val_labels)),
+        TensorDataset(
+            torch.from_numpy(np.array(x_val, copy=True)),
+            torch.from_numpy(np.array(val_labels, copy=True)),
+        ),
         batch_size=batch_size,
         shuffle=False,
     )
     te_loader = DataLoader(
-        TensorDataset(torch.from_numpy(x_te), torch.from_numpy(y_test)),
+        TensorDataset(
+            torch.from_numpy(np.array(x_te, copy=True)),
+            torch.from_numpy(np.array(y_test, copy=True)),
+        ),
         batch_size=batch_size,
         shuffle=False,
     )
@@ -332,7 +341,8 @@ def train_lstm_model(
         print(
             f"[LSTM] Epoch {epoch:02d}/{epochs:02d} | "
             f"train_loss={tr_loss:.4f} train_acc={tr_acc:.4f} | "
-            f"val_loss={val_loss:.4f} val_acc={val_acc:.4f}"
+            f"val_loss={val_loss:.4f} val_acc={val_acc:.4f}",
+            flush=True,
         )
 
         if val_acc > best_val_acc:
@@ -436,12 +446,21 @@ def main(cfg: DictConfig) -> None:
             trained_model, y_test, y_pred, y_prob, extra_metrics = train_sklearn_model(
                 cfg, model_dir
             )
-            mlflow.sklearn.log_model(trained_model, name="model")
+            mlflow.sklearn.log_model(
+                trained_model,
+                name="model",
+                pip_requirements=["scikit-learn==1.9.1"],
+            )
         elif model_type == "pytorch_lstm":
             trained_model, y_test, y_pred, y_prob, extra_metrics, history = train_lstm_model(
                 cfg, model_dir, num_classes=len(class_names)
             )
-            mlflow.pytorch.log_model(trained_model, name="model")
+            mlflow.pytorch.log_model(
+                trained_model,
+                name="model",
+                serialization_format="pickle",
+                pip_requirements=["torch==2.15.0"],
+            )
         else:
             raise ValueError(f"Unknown model type: {model_type}")
 
