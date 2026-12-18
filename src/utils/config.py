@@ -2,12 +2,31 @@
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 from omegaconf import DictConfig, OmegaConf
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = PROJECT_ROOT / "conf"
+
+
+def patch_hydra_py314_argparse() -> None:
+    """Work around Hydra 1.3.8 LazyCompletionHelp incompatibility with Python 3.14 argparse."""
+    orig_check_help = getattr(argparse.ArgumentParser, "_check_help", None)
+    if orig_check_help is None or getattr(orig_check_help, "_hydra_patched", False):
+        return
+
+    def _safe_check_help(self, action):  # type: ignore[no-untyped-def]
+        if action.help is not None and not isinstance(action.help, str):
+            return None
+        return orig_check_help(self, action)
+
+    _safe_check_help._hydra_patched = True  # type: ignore[attr-defined]
+    argparse.ArgumentParser._check_help = _safe_check_help  # type: ignore[method-assign]
+
+
+patch_hydra_py314_argparse()
 
 
 def ensure_project_root_on_path() -> None:
