@@ -1,0 +1,469 @@
+schema: '2.0'
+stages:
+  validate:
+    cmd: python src/validate.py
+    deps:
+    - path: data/raw/bbc-text.csv
+      hash: md5
+      md5: f9fbdf2d83a17f0e09ddc33c56816ed1
+      size: 5057493
+    - path: src/utils/config.py
+      hash: md5
+      md5: 181be3a5824935a11abe8f3f01a9792a
+      size: 1796
+    - path: src/utils/tracking.py
+      hash: md5
+      md5: ba6dcec2298be508edcffdf856f449c6
+      size: 5602
+    - path: src/validate.py
+      hash: md5
+      md5: ed9e4bcf579efec228ea8cb67abd3b11
+      size: 6503
+    params:
+      conf/config.yaml:
+        data.categories:
+        - business
+        - entertainment
+        - politics
+        - sport
+        - tech
+        data.raw_path: data/raw/bbc-text.csv
+        paths.reports_dir: reports
+      conf/validation/default.yaml:
+        allow_empty_text: false
+        allow_nulls: false
+        allowed_categories:
+        - business
+        - entertainment
+        - politics
+        - sport
+        - tech
+        failure_report_path: reports/validation_failure.json
+        min_rows: 100
+        report_path: reports/validation_report.json
+    outs:
+    - path: reports/validation_report.json
+      hash: md5
+      md5: 0b9bf592e172a112829a9d6a1928dc1b
+      size: 488
+  prepare:
+    cmd: python src/prepare.py
+    deps:
+    - path: data/raw/bbc-text.csv
+      hash: md5
+      md5: f9fbdf2d83a17f0e09ddc33c56816ed1
+      size: 5057493
+    - path: reports/validation_report.json
+      hash: md5
+      md5: 0b9bf592e172a112829a9d6a1928dc1b
+      size: 488
+    - path: src/prepare.py
+      hash: md5
+      md5: 2510231943f4e6cf20165187bead3009
+      size: 6420
+    - path: src/utils/config.py
+      hash: md5
+      md5: 181be3a5824935a11abe8f3f01a9792a
+      size: 1796
+    - path: src/utils/reproducibility.py
+      hash: md5
+      md5: e9811ac2a2a85823137e3959469eeeeb
+      size: 528
+    - path: src/utils/tracking.py
+      hash: md5
+      md5: ba6dcec2298be508edcffdf856f449c6
+      size: 5602
+    params:
+      conf/config.yaml:
+        data:
+          raw_path: data/raw/bbc-text.csv
+          test_size: 0.25
+          stratify: true
+          categories:
+          - business
+          - entertainment
+          - politics
+          - sport
+          - tech
+        paths.prepared_dir: data/prepared
+        seed: 42
+      conf/preprocessing/default.yaml:
+        extra_kept_stopwords:
+        - my
+        - haven't
+        - aren't
+        - can
+        - no
+        - why
+        - through
+        - herself
+        - she
+        - he
+        - himself
+        - you
+        - you're
+        - myself
+        - not
+        - here
+        - some
+        - do
+        - does
+        - did
+        - will
+        - don't
+        - doesn't
+        - didn't
+        - won't
+        - should
+        - should've
+        - couldn't
+        - mightn't
+        - mustn't
+        - shouldn't
+        - hadn't
+        - wasn't
+        - wouldn't
+        keep_negation_stopwords: true
+        lowercase: true
+        method: lemmatize
+        min_token_length: 2
+        remove_non_alpha: true
+        remove_urls: true
+    outs:
+    - path: data/prepared
+      hash: md5
+      md5: 583c2e7e7e0a1e05d473c24b12ea5bb3.dir
+      size: 5049989
+      nfiles: 4
+  features:
+    cmd: python src/features.py
+    deps:
+    - path: data/prepared
+      hash: md5
+      md5: 583c2e7e7e0a1e05d473c24b12ea5bb3.dir
+      size: 5049989
+      nfiles: 4
+    - path: src/features.py
+      hash: md5
+      md5: 46f4038ebd3b79d54b74bdaf0c6696d9
+      size: 3221
+    - path: src/utils/config.py
+      hash: md5
+      md5: 181be3a5824935a11abe8f3f01a9792a
+      size: 1796
+    - path: src/utils/reproducibility.py
+      hash: md5
+      md5: e9811ac2a2a85823137e3959469eeeeb
+      size: 528
+    params:
+      conf/config.yaml:
+        paths.features_dir: data/features
+        paths.prepared_dir: data/prepared
+        seed: 42
+      conf/features/tfidf.yaml:
+        max_df: 0.95
+        max_features:
+        min_df: 2
+        ngram_range:
+        - 1
+        - 2
+        norm: l2
+        sublinear_tf: true
+    outs:
+    - path: data/features
+      hash: md5
+      md5: 7de4aab3761fb55ce22244493589e9e6.dir
+      size: 5120305
+      nfiles: 7
+  train@logreg:
+    cmd: python src/train.py model=logreg
+    deps:
+    - path: data/features
+      hash: md5
+      md5: 7de4aab3761fb55ce22244493589e9e6.dir
+      size: 5120305
+      nfiles: 7
+    - path: src/models/lstm_net.py
+      hash: md5
+      md5: f10fae9c21a477eedc07904f6230220a
+      size: 3132
+    - path: src/train.py
+      hash: md5
+      md5: b9c00b8f400749472c421b5ca5173ee8
+      size: 17787
+    - path: src/utils/config.py
+      hash: md5
+      md5: 181be3a5824935a11abe8f3f01a9792a
+      size: 1796
+    - path: src/utils/reproducibility.py
+      hash: md5
+      md5: e9811ac2a2a85823137e3959469eeeeb
+      size: 528
+    - path: src/utils/tracking.py
+      hash: md5
+      md5: ba6dcec2298be508edcffdf856f449c6
+      size: 5602
+    params:
+      conf/config.yaml:
+        data.categories:
+        - business
+        - entertainment
+        - politics
+        - sport
+        - tech
+        mlflow:
+          tracking_uri: http://127.0.0.1:5000
+          fallback_uri: sqlite:///mlflow_fallback.db
+          experiment_name: bbc-news-classification
+          request_timeout_sec: 1.5
+        paths:
+          prepared_dir: data/prepared
+          features_dir: data/features
+          models_dir: models
+          reports_dir: reports
+          metrics_dir: reports/metrics
+          plots_dir: reports/plots
+        seed: 42
+      conf/model/logreg.yaml:
+        C: 2.0
+        class_weight:
+        cv_folds: 5
+        max_iter: 1000
+        name: logreg
+        solver: lbfgs
+        type: sklearn_logreg
+    outs:
+    - path: models/logreg
+      hash: md5
+      md5: 2491fcf6bfa5aee0070b7eb5e2d2ec2b.dir
+      size: 2524311
+      nfiles: 5
+    - path: reports/metrics/logreg_metrics.json
+      hash: md5
+      md5: 51cd977f2b17f51dfa9c9b1f6c83b6a1
+      size: 304
+  train@naive_bayes:
+    cmd: python src/train.py model=naive_bayes
+    deps:
+    - path: data/features
+      hash: md5
+      md5: 7de4aab3761fb55ce22244493589e9e6.dir
+      size: 5120305
+      nfiles: 7
+    - path: src/models/lstm_net.py
+      hash: md5
+      md5: f10fae9c21a477eedc07904f6230220a
+      size: 3132
+    - path: src/train.py
+      hash: md5
+      md5: b9c00b8f400749472c421b5ca5173ee8
+      size: 17787
+    - path: src/utils/config.py
+      hash: md5
+      md5: 181be3a5824935a11abe8f3f01a9792a
+      size: 1796
+    - path: src/utils/reproducibility.py
+      hash: md5
+      md5: e9811ac2a2a85823137e3959469eeeeb
+      size: 528
+    - path: src/utils/tracking.py
+      hash: md5
+      md5: ba6dcec2298be508edcffdf856f449c6
+      size: 5602
+    params:
+      conf/config.yaml:
+        data.categories:
+        - business
+        - entertainment
+        - politics
+        - sport
+        - tech
+        mlflow:
+          tracking_uri: http://127.0.0.1:5000
+          fallback_uri: sqlite:///mlflow_fallback.db
+          experiment_name: bbc-news-classification
+          request_timeout_sec: 1.5
+        paths:
+          prepared_dir: data/prepared
+          features_dir: data/features
+          models_dir: models
+          reports_dir: reports
+          metrics_dir: reports/metrics
+          plots_dir: reports/plots
+        seed: 42
+      conf/model/naive_bayes.yaml:
+        alpha: 1.0
+        cv_folds: 5
+        fit_prior: true
+        name: naive_bayes
+        type: sklearn_mnb
+    outs:
+    - path: models/naive_bayes
+      hash: md5
+      md5: d3ed8a74dcc7807657626b40a9435997.dir
+      size: 4962274
+      nfiles: 5
+    - path: reports/metrics/naive_bayes_metrics.json
+      hash: md5
+      md5: 33532eabe71210039b162d705aa2a06b
+      size: 303
+  train@lstm:
+    cmd: python src/train.py model=lstm
+    deps:
+    - path: data/prepared
+      hash: md5
+      md5: 583c2e7e7e0a1e05d473c24b12ea5bb3.dir
+      size: 5049989
+      nfiles: 4
+    - path: src/models/lstm_net.py
+      hash: md5
+      md5: f10fae9c21a477eedc07904f6230220a
+      size: 3132
+    - path: src/train.py
+      hash: md5
+      md5: b9c00b8f400749472c421b5ca5173ee8
+      size: 17787
+    - path: src/utils/config.py
+      hash: md5
+      md5: 181be3a5824935a11abe8f3f01a9792a
+      size: 1796
+    - path: src/utils/reproducibility.py
+      hash: md5
+      md5: e9811ac2a2a85823137e3959469eeeeb
+      size: 528
+    - path: src/utils/tracking.py
+      hash: md5
+      md5: ba6dcec2298be508edcffdf856f449c6
+      size: 5602
+    params:
+      conf/config.yaml:
+        data.categories:
+        - business
+        - entertainment
+        - politics
+        - sport
+        - tech
+        mlflow:
+          tracking_uri: http://127.0.0.1:5000
+          fallback_uri: sqlite:///mlflow_fallback.db
+          experiment_name: bbc-news-classification
+          request_timeout_sec: 1.5
+        paths:
+          prepared_dir: data/prepared
+          features_dir: data/features
+          models_dir: models
+          reports_dir: reports
+          metrics_dir: reports/metrics
+          plots_dir: reports/plots
+        seed: 42
+      conf/model/lstm.yaml:
+        batch_size: 64
+        bidirectional: true
+        dropout: 0.4
+        emb_dim: 128
+        epochs: 20
+        fc_dim: 64
+        grad_clip: 1.0
+        hidden_dim: 160
+        lr: 0.0015
+        max_len: 400
+        name: lstm
+        num_layers: 1
+        patience: 6
+        type: pytorch_lstm
+        val_split: 0.15
+        vocab_size: 15000
+        weight_decay: 0.0001
+    outs:
+    - path: models/lstm
+      hash: md5
+      md5: aad75f8155f2fd6cd23e40899d65538d.dir
+      size: 9760431
+      nfiles: 8
+    - path: reports/metrics/lstm_metrics.json
+      hash: md5
+      md5: 4a8022875cddc5f0d0273e2e6523277a
+      size: 321
+  evaluate:
+    cmd: python src/evaluate.py
+    deps:
+    - path: data/prepared
+      hash: md5
+      md5: 583c2e7e7e0a1e05d473c24b12ea5bb3.dir
+      size: 5049989
+      nfiles: 4
+    - path: models/logreg
+      hash: md5
+      md5: 2491fcf6bfa5aee0070b7eb5e2d2ec2b.dir
+      size: 2524311
+      nfiles: 5
+    - path: models/lstm
+      hash: md5
+      md5: aad75f8155f2fd6cd23e40899d65538d.dir
+      size: 9760431
+      nfiles: 8
+    - path: models/naive_bayes
+      hash: md5
+      md5: d3ed8a74dcc7807657626b40a9435997.dir
+      size: 4962274
+      nfiles: 5
+    - path: src/evaluate.py
+      hash: md5
+      md5: 16ea21c0aa577699ab48fd146f449bb4
+      size: 10625
+    - path: src/train.py
+      hash: md5
+      md5: b9c00b8f400749472c421b5ca5173ee8
+      size: 17787
+    params:
+      conf/config.yaml:
+        data.categories:
+        - business
+        - entertainment
+        - politics
+        - sport
+        - tech
+        mlflow:
+          tracking_uri: http://127.0.0.1:5000
+          fallback_uri: sqlite:///mlflow_fallback.db
+          experiment_name: bbc-news-classification
+          request_timeout_sec: 1.5
+        paths:
+          prepared_dir: data/prepared
+          features_dir: data/features
+          models_dir: models
+          reports_dir: reports
+          metrics_dir: reports/metrics
+          plots_dir: reports/plots
+        seed: 42
+      conf/evaluate/default.yaml:
+        quality_gate_min_accuracy: 0.9
+        wordcloud_background_color: white
+        wordcloud_height: 500
+        wordcloud_max_words: 120
+        wordcloud_width: 800
+    outs:
+    - path: reports/error_analysis.csv
+      hash: md5
+      md5: 7a8fad17eae6445e7a9f73c9c7506b4c
+      size: 13912
+    - path: reports/metrics/comparison.json
+      hash: md5
+      md5: 5712064ed1a0a14459730e599808098e
+      size: 1281
+    - path: reports/plots/confusion_matrices.png
+      hash: md5
+      md5: 8cefc6637b1831fdcf9f9c71ab7cbbaf
+      size: 90733
+    - path: reports/plots/lstm_learning_curves.png
+      hash: md5
+      md5: e74f982e5655db65d16146dc253356aa
+      size: 91082
+    - path: reports/plots/model_comparison.png
+      hash: md5
+      md5: b83616231ed68e8ff794320ebf5c38a9
+      size: 43035
+    - path: reports/plots/wordclouds.png
+      hash: md5
+      md5: af87abbbdd5a332bf255db60a638882f
+      size: 1239823

@@ -1,0 +1,100 @@
+validation:
+  allow_empty_text: false
+  allow_nulls: false
+  min_rows: 100
+  allowed_categories:
+  - business
+  - entertainment
+  - politics
+  - sport
+  - tech
+  report_path: reports/validation_report.json
+  failure_report_path: reports/validation_failure.json
+preprocessing:
+  method: lemmatize
+  lowercase: true
+  remove_non_alpha: true
+  remove_urls: true
+  min_token_length: 2
+  keep_negation_stopwords: true
+  extra_kept_stopwords:
+  - my
+  - haven't
+  - aren't
+  - can
+  - 'no'
+  - why
+  - through
+  - herself
+  - she
+  - he
+  - himself
+  - you
+  - you're
+  - myself
+  - not
+  - here
+  - some
+  - do
+  - does
+  - did
+  - will
+  - don't
+  - doesn't
+  - didn't
+  - won't
+  - should
+  - should've
+  - couldn't
+  - mightn't
+  - mustn't
+  - shouldn't
+  - hadn't
+  - wasn't
+  - wouldn't
+features:
+  ngram_range:
+  - 1
+  - 2
+  min_df: 2
+  max_df: 0.95
+  max_features: null
+  norm: l2
+  sublinear_tf: true
+model:
+  name: logreg
+  type: sklearn_logreg
+  C: 2.0
+  max_iter: 1000
+  solver: lbfgs
+  class_weight: null
+  cv_folds: 5
+evaluate:
+  quality_gate_min_accuracy: 0.9
+  wordcloud_max_words: 120
+  wordcloud_width: 800
+  wordcloud_height: 500
+  wordcloud_background_color: white
+seed: 42
+data:
+  raw_path: data/raw/bbc-text.csv
+  test_size: 0.25
+  stratify: true
+  categories:
+  - business
+  - entertainment
+  - politics
+  - sport
+  - tech
+paths:
+  prepared_dir: data/prepared
+  features_dir: data/features
+  models_dir: models
+  reports_dir: reports
+  metrics_dir: reports/metrics
+  plots_dir: reports/plots
+mlflow:
+  tracking_uri: http://127.0.0.1:5000
+  fallback_uri: sqlite:///mlflow_fallback.db
+  experiment_name: bbc-news-classification
+  request_timeout_sec: 1.5

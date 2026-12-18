@@ -1,0 +1,37 @@
+{
+  "best_model": "logreg",
+  "best_accuracy": 0.9802513464991023,
+  "best_macro_f1": 0.9795745345407056,
+  "quality_gate_min_accuracy": 0.9,
+  "quality_gate_passed": true,
+  "models": {
+    "logreg": {
+      "test_accuracy": 0.9802513464991023,
+      "test_macro_f1": 0.9795745345407056,
+      "test_weighted_f1": 0.9802696557971864,
+      "test_macro_precision": 0.9799262405291465,
+      "test_macro_recall": 0.9792807791435368,
+      "cv_accuracy_mean": 0.9814209418999837,
+      "cv_accuracy_std": 0.005135639967330218
+    },
+    "naive_bayes": {
+      "test_accuracy": 0.9730700179533214,
+      "test_macro_f1": 0.9713921308598945,
+      "test_weighted_f1": 0.972819855109165,
+      "test_macro_precision": 0.9741162141162143,
+      "test_macro_recall": 0.9702564432989691,
+      "cv_accuracy_mean": 0.9616280951610292,
+      "cv_accuracy_std": 0.005184168447227006
+    },
+    "lstm": {
+      "test_accuracy": 0.9228007181328546,
+      "test_macro_f1": 0.9201402958350811,
+      "test_weighted_f1": 0.9231908459998475,
+      "test_macro_precision": 0.9208627330559912,
+      "test_macro_recall": 0.9210436161776367,
+      "best_val_accuracy": 0.9163346613545816,
+      "epochs_trained": 14.0,
+      "vocab_actual_size": 15000.0
+    }
+  }
+}

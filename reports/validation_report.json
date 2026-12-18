@@ -1,0 +1,20 @@
+{
+  "status": "PASSED",
+  "timestamp_utc": "2026-12-18T10:53:24.514329+00:00",
+  "row_count": 2225,
+  "unique_texts": 2126,
+  "duplicate_rows": 99,
+  "category_counts": {
+    "business": 510,
+    "entertainment": 386,
+    "politics": 417,
+    "sport": 511,
+    "tech": 401
+  },
+  "raw_path": "data/raw/bbc-text.csv",
+  "dvc_metadata": {
+    "dvc_raw_data_md5": "f9fbdf2d83a17f0e09ddc33c56816ed1",
+    "dvc_raw_data_size": "5057493",
+    "dvc_lock_exists": "false"
+  }
+}
