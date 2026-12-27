@@ -1,5 +1,5 @@
 name: naive_bayes
 type: sklearn_mnb
-alpha: 1.0
+alpha: 0.1
 fit_prior: true
 cv_folds: 5

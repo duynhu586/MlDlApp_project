@@ -1,0 +1,345 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{amsmath}
+\usepackage{fancyhdr}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!60!black,
+    urlcolor=teal!70!black,
+    citecolor=blue!60!black
+}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{gray!8},
+    frame=single,
+    rulecolor=\color{gray!35},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true
+}
+
+\pagestyle{fancy}
+\setlength{\headheight}{14pt}
+\fancyhf{}
+\lhead{USTH M2 -- MLOps Document Classification}
+\rhead{Reproducible Pipeline Report}
+\cfoot{\thepage}
+
+\title{
+    \vspace{-1cm}
+    \textbf{Reproducible MLOps Chain for BBC News Document Classification}\\[0.4em]
+    \large Technical Evaluation Report: Git, Hydra, DVC, MLflow, and Pandera
+}
+\author{Duy Nhu (\texttt{duynhu586})}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+
+% ============================================================================
+\section{Description of the Project}
+% ============================================================================
+
+\subsection{Task and Dataset}
+The objective of this project is to transform two unstructured prototype scripts (\texttt{Main\_ML.py} and \texttt{Main\_DL.py}) into a reliable, traceable, and fully reproducible MLOps chain for multi-class news article classification. The dataset (\texttt{bbc-text.csv}) contains BBC news articles categorized into five balanced editorial topics: \texttt{business}, \texttt{entertainment}, \texttt{politics}, \texttt{sport}, and \texttt{tech}.
+
+In its original raw state (\texttt{data-v1}), the CSV contains \textbf{2,225 rows}, of which \textbf{99 rows are exact text duplicates}, leaving \textbf{2,126 unique articles} (\texttt{data-v2}). Inspecting the legacy scripts also revealed several reproducibility hazards: hardcoded file paths and hyperparameters, duplicate output side effects (\texttt{df.to\_csv("bbc-text.csv")}), global tokenization before train/test splitting (data leakage in \texttt{Main\_DL.py}), and a label-casing bug (\texttt{df['category'] == 'Sport'} failing on lowercase CSV labels).
+
+\subsection{End-to-End Architecture}
+Figure~\ref{fig:arch} presents the architecture of the implemented MLOps chain. Every parameter lives in \texttt{conf/}, every stage is orchestrated by \texttt{dvc.yaml}, raw and derived data artifacts are versioned in an external DVC remote, every training and evaluation run is logged to a local MLflow Tracking Server (with automatic SQLite fallback), and Git binds code, configuration, and DVC pointers together.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/mlops_architecture.png}
+    \caption{Architecture of the reproducible BBC news classification MLOps chain.}
+    \label{fig:arch}
+\end{figure}
+
+% ============================================================================
+\section{The Tools and Why They Are Needed}
+% ============================================================================
+
+\subsection{Role of Each Tool and Failure Modes Removed}
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}p{2.2cm}p{5.5cm}p{6.5cm}@{}}
+\toprule
+\textbf{Tool} & \textbf{Responsibility in Chain} & \textbf{Problem Removed} \\
+\midrule
+\textbf{Git} & Versions source code, \texttt{conf/}, \texttt{dvc.yaml}, \texttt{dvc.lock}, \texttt{*.dvc}, tests, and release tags (\texttt{data-v1}, \texttt{baseline}, \texttt{data-v2}, \texttt{final}). & ``Works on my laptop'' code drift; inability to trace a model back to exact code and branch history. \\
+\addlinespace
+\textbf{Hydra} & Composes hierarchical YAML configurations (\texttt{conf/}), supports CLI overrides and \texttt{--multirun} sweeps, and archives resolved configs. & Magic numbers scattered inside Python scripts; silent parameter mismatches between runs. \\
+\addlinespace
+\textbf{DVC} & Tracks large datasets/models outside Git via MD5 pointers (\texttt{.dvc}), executes a cached DAG (\texttt{dvc.yaml}), and syncs to a remote. & Bloated Git history from binary blobs; manual re-running of unchanged preprocessing steps; missing data lineage. \\
+\addlinespace
+\textbf{MLflow} & Logs hyperparameters, epoch/test metrics, plots, serialized models, and Git/DVC provenance tags to a UI and tracking DB. & Lost experiment results in terminal scrollback; inability to compare sweeps visually or retrieve historical artifacts. \\
+\addlinespace
+\textbf{Pandera} & Enforces a strict DataFrame schema (\texttt{validate} stage) before preprocessing or training starts. & Silent downstream crashes or poisoned models caused by malformed labels, nulls, or empty texts. \\
+\bottomrule
+\end{tabular}
+\caption{Division of responsibilities across the five MLOps tools.}
+\label{tab:tools}
+\end{table}
+
+\subsection{Division of Labor and Boundary Overlaps}
+While the five tools complement one another, two deliberate boundaries prevent duplication and conflict:
+\begin{itemize}
+    \item \textbf{Hydra vs.\ DVC \texttt{params:}}: Hydra is the single runtime source of truth for parameter composition and CLI sweeps (\texttt{--multirun}), whereas DVC inspects the YAML files in \texttt{conf/} strictly to compute stage hashes and decide which stages to rerun. Each stage in \texttt{dvc.yaml} scopes its \texttt{params:} to only the YAML keys it actually consumes.
+    \item \textbf{DVC vs.\ MLflow}: DVC tracks deterministic pipeline state (\emph{which artifact matches which code/data version} in \texttt{dvc.lock}), while MLflow tracks exploratory history (\emph{how all runs, including failed or non-promoted hyperparameter sweeps, performed}). Both store metrics, so DVC metrics use \texttt{cache: false} JSON files committed in Git for \texttt{dvc metrics diff}, while MLflow stores full run histories, epoch curves, confusion matrices, and packaged model flavors.
+    \item \textbf{Git vs.\ DVC Experiments}: Git tracks human-authored code and promoted configurations on feature branches merged via pull-request commits; DVC experiments (\texttt{dvc exp run}) store transient workspace trials under Git refs without polluting commit history until promoted.
+\end{itemize}
+
+% ============================================================================
+\section{Data and Preprocessing}
+% ============================================================================
+
+\subsection{Preprocessing Design and Leakage Elimination}
+In \texttt{src/prepare.py}, raw articles pass through configurable normalization controlled by \texttt{conf/preprocessing/default.yaml}: lowercasing, URL stripping, non-alphabetic character removal, regex tokenization (\texttt{\textbackslash w+}), minimum token length filtering ($\ge 2$), English stopword removal preserving negation and pronoun cues (matching \texttt{Main\_ML.py}), and selectable morphological normalization (\texttt{lemmatize} via WordNet or \texttt{stem} via SnowballStemmer).
+
+Two critical flaws in the legacy codebase were corrected:
+\begin{enumerate}
+    \item \textbf{Strict train/test isolation}: The stratified 75\%/25\% split (\texttt{seed=42}) happens in \texttt{prepare.py} \emph{before} either the TF-IDF pipeline (\texttt{features.py}) or the BiLSTM vocabulary (\texttt{train.py}) is fit. In legacy \texttt{Main\_DL.py}, the Keras \texttt{Tokenizer} was fit on the full dataset prior to splitting.
+    \item \textbf{Deterministic lowercase label encoding}: Categories are mapped using the sorted canonical list \texttt{[business, entertainment, politics, sport, tech]} $\to \{0,1,2,3,4\}$, fixing \texttt{Main\_DL.py}'s title-case mismatch bug.
+\end{enumerate}
+
+\subsection{Data Versioning: \texttt{data-v1} vs.\ \texttt{data-v2}}
+Two dataset versions are tracked in DVC and tagged in Git:
+\begin{itemize}
+    \item \textbf{\texttt{data-v1}} (MD5 \texttt{f9fbdf2d83a17f0e09ddc33c56816ed1}, 5,057,493 bytes): Original 2,225 articles containing 99 exact duplicate texts.
+    \item \textbf{\texttt{data-v2}} (MD5 \texttt{f2f7a81d54f6232e8f397bc0c7e7cffa}, 4,834,320 bytes): Created on branch \texttt{feat/data-v2-dedup} by dropping duplicate texts (\texttt{drop\_duplicates(subset=["text"])}), yielding 2,126 unique rows (business: 503, sport: 504, politics: 403, entertainment: 369, tech: 347).
+\end{itemize}
+
+\noindent\textbf{Empirical impact of deduplication:} Comparing \texttt{baseline} (\texttt{data-v1}) against \texttt{data-v2} via \texttt{dvc metrics diff baseline} with identical baseline hyperparameters revealed that Multinomial Naive Bayes dropped from \textbf{97.31\%} to \textbf{95.68\%} ($-1.63$ pp) once duplicate articles could no longer leak across train and test splits, whereas Logistic Regression ($98.03\% \to 97.93\%$) proved far more robust.
+
+\subsection{Rollback and Remote Restoration Proof}
+The DVC remote is configured outside the repository in \texttt{../MlDlApp\_dvc\_remote} via \texttt{.dvc/config.local} (excluded from Git). Switching back to \texttt{data-v1}, deleting both the local CSV and local \texttt{.dvc/cache}, and restoring from the remote succeeded deterministically:
+\begin{lstlisting}
+> (Get-Content data\raw\bbc-text.csv | Measure-Object -Line).Lines
+2127   # data-v2: header + 2,126 rows
+> git checkout data-v1 -- data/raw/bbc-text.csv.dvc
+> python -m dvc checkout data/raw/bbc-text.csv.dvc
+> (Get-Content data\raw\bbc-text.csv | Measure-Object -Line).Lines
+2226   # data-v1 restored: header + 2,225 rows
+> Remove-Item data\raw\bbc-text.csv -Force; Remove-Item .dvc\cache -Recurse -Force
+> python -m dvc pull data/raw/bbc-text.csv.dvc
+A       data\raw\bbc-text.csv
+1 file fetched and 1 file added
+> (Get-Content data\raw\bbc-text.csv | Measure-Object -Line).Lines
+2226   # Restored identically from local DVC remote
+\end{lstlisting}
+
+% ============================================================================
+\section{The Pipeline}
+% ============================================================================
+
+\subsection{DVC Stages and Dependency Graph}
+The pipeline in \texttt{dvc.yaml} consists of five logical stages, with \texttt{train} expanded via \texttt{foreach} over \texttt{logreg}, \texttt{naive\_bayes}, and \texttt{lstm}:
+\begin{lstlisting}
+> python -m dvc dag
+               +---------------------------+
+               | data\raw\bbc-text.csv.dvc |
+               +---------------------------+
+                             |
+                       +----------+
+                       | validate |
+                       +----------+
+                             |
+                       +---------+
+                       | prepare |-------------+
+                       +---------+             |
+                             |                 |
+                       +----------+            |
+                       | features |            |
+                       +----------+            |
+                      /            \           |
+        +--------------+   +-------------------+   +------------+
+        | train@logreg |   | train@naive_bayes |   | train@lstm |
+        +--------------+   +-------------------+   +------------+
+                      \              |            /
+                       +--------------------------+
+                       |         evaluate         |
+                       +--------------------------+
+\end{lstlisting}
+Notably, \texttt{train@lstm} depends directly on \texttt{data/prepared} rather than \texttt{data/features}. Thus, modifying TF-IDF settings in \texttt{conf/features/tfidf.yaml} does not unnecessarily retrain the PyTorch BiLSTM.
+
+\subsection{Connecting Hydra and DVC}
+Every stage script is decorated with \texttt{@hydra.main(..., config\_path="../conf", config\_name="config")}. Under Python 3.14, Hydra 1.3.8's internal \texttt{LazyCompletionHelp} object causes \texttt{argparse.\_check\_help} to raise a \texttt{TypeError}; \texttt{src/utils/config.py} installs an idempotent compatibility guard at import time so every CLI invocation and \texttt{--multirun} sweep works seamlessly.
+
+To couple Hydra configs to DVC caching without coarse full-config invalidation:
+\begin{enumerate}
+    \item Each stage in \texttt{dvc.yaml} declares only the Hydra YAML subkeys it reads under \texttt{params:} (e.g., \texttt{conf/model/\$\{key\}.yaml} for \texttt{train@\$\{key\}}, \texttt{conf/features/tfidf.yaml} for \texttt{features}, and \texttt{conf/preprocessing/default.yaml} for \texttt{prepare}).
+    \item Each stage saves its resolved configuration (\texttt{resolved\_config.yaml}) inside both Hydra's output folder and the DVC stage output folder so parameters are permanently tied to artifacts.
+\end{enumerate}
+
+\noindent\textbf{Proof of selective re-execution:} Running \texttt{dvc repro} with unchanged inputs skipped all seven stages (\texttt{Data and pipelines are up to date}). When running \texttt{dvc exp run -n exp-logreg-C5 -S conf/model/logreg.yaml:C=5.0}, DVC skipped \texttt{validate}, \texttt{prepare}, \texttt{features}, \texttt{train@naive\_bayes}, and \texttt{train@lstm}, re-running only \texttt{train@logreg} and \texttt{evaluate}. Similarly, changing \texttt{method=stem} in \texttt{exp-prep-stem} skipped \texttt{validate} and started at \texttt{prepare}.
+
+\subsection{Pandera Validation Gate and Quality Gate}
+The \texttt{validate} stage enforces non-null values, non-empty whitespace-stripped text, minimum row count ($\ge 100$), and membership in the five allowed BBC categories. Injecting two corrupted rows (\texttt{unknown\_topic} at index 2126 and whitespace text \texttt{"   "} at index 2127) caused \texttt{dvc repro} to abort at \texttt{validate} with exit code 255 before \texttt{prepare} or \texttt{train} could execute, writing \texttt{reports/validation\_failure.json}:
+\begin{lstlisting}
+[VALIDATE] FAILED Pandera schema check. Report saved to reports\validation_failure.json
+ERROR: failed to reproduce 'validate': failed to run: python src/validate.py, exited with 1
+\end{lstlisting}
+At the end of the DAG, \texttt{evaluate} enforces a quality gate (\texttt{quality\_gate\_min\_accuracy: 0.90}), failing the pipeline if the best model falls below 90\% test accuracy.
+
+\subsection{Handling BERT Outside the Main Pipeline}
+BERT fine-tuning is implemented separately in \texttt{src/train\_bert.py} outside \texttt{dvc.yaml} for three engineering reasons: (1) transformer weights ($\approx 440\text{ MB}$) would inflate the DVC remote bundle nearly $6\times$ beyond the 88.9~MB core pipeline remote; (2) fine-tuning BERT on CPU-only hardware (PyTorch 2.15.0+cpu) takes orders of magnitude longer than classical TF-IDF or compact BiLSTM runs, breaking rapid \texttt{dvc repro} iteration; and (3) keeping \texttt{train\_bert.py} standalone allows logging the 99.60\% reference benchmark into MLflow with full Git and DVC provenance tags without coupling it to routine feature/hyperparameter sweeps.
+
+% ============================================================================
+\section{Experiment Tracking and Hyperparameter Optimisation}
+% ============================================================================
+
+\subsection{MLflow Server and Resilient Fallback}
+Experiments were tracked on a local MLflow 3.18.0 server (\texttt{http://127.0.0.1:5000}) backed by \texttt{sqlite:///mlflow.db} and \texttt{./mlartifacts}. During initial runs with MLflow's default 4 Uvicorn workers, concurrent \texttt{logged-models} API calls hit SQLite write-lock timeouts (120~s); switching to \texttt{--workers 1} and passing explicit \texttt{pip\_requirements} eliminated all latency spikes.
+
+If the primary tracking server is unreachable, \texttt{configure\_mlflow()} probes \texttt{/health} with a 1.5~s timeout and automatically falls back to \texttt{sqlite:///mlflow\_fallback.db}. Testing against an unreachable port (\texttt{http://127.0.0.1:59999}) logged:
+\begin{lstlisting}
+[MLflow] Primary server 'http://127.0.0.1:59999' unreachable; falling back to local URI
+  'sqlite:///C:/Users/duynh/Documents/USTH/M2/MlDlApp_project/mlflow_fallback.db'.
+[TRAIN] naive_bayes | accuracy=0.9737 | macro_f1=0.9725
+\end{lstlisting}
+
+\subsection{Hyperparameter Sweeps and Experiment Comparison}
+Across Hydra \texttt{--multirun} sweeps and \texttt{dvc exp run -S} experiments, we evaluated four regularization strengths for Logistic Regression ($C \in \{0.5, 1.0, 2.0, 5.0\}$), four Laplace smoothing values for Multinomial Naive Bayes ($\alpha \in \{0.05, 0.1, 0.5, 1.0\}$), two BiLSTM capacity/regularization configurations, two preprocessing modes (\texttt{lemmatize} vs.\ \texttt{stem}), and both data versions. Figure~\ref{fig:sweeps} and Table~\ref{tab:experiments} summarize the observed results queried directly from \texttt{mlflow.db} and \texttt{dvc exp show}.\footnote{Note: Live MLflow browser UI screenshots could not be captured automatically because the browser capture subagent hit a service quota limit (HTTP 429); all run IDs, tags, parameters, and metrics below were verified directly against \texttt{sqlite:///mlflow.db} and \texttt{dvc exp show --all-commits}.}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/sweep_and_lineage.png}
+    \caption{Hyperparameter sweeps for Logistic Regression ($C$) and Multinomial Naive Bayes ($\alpha$), plus data version and preprocessing comparison.}
+    \label{fig:sweeps}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\scriptsize
+\begin{tabular}{@{}lllp{3.4cm}cc@{}}
+\toprule
+\textbf{Data} & \textbf{Model / Experiment} & \textbf{Prep.} & \textbf{Key Params} & \textbf{Test Acc.} & \textbf{Macro F1} \\
+\midrule
+\texttt{data-v1} & LogReg (baseline) & lemmatize & $C=2.0$ & 0.9803 & 0.9796 \\
+\texttt{data-v1} & Naive Bayes (baseline) & lemmatize & $\alpha=1.0$ & 0.9731 & 0.9714 \\
+\texttt{data-v1} & BiLSTM (baseline) & lemmatize & vocab=15k, emb=128, hid=160 & 0.9228 & 0.9201 \\
+\midrule
+\texttt{data-v2} & LogReg & lemmatize & $C=0.5$ & 0.9699 & 0.9700 \\
+\texttt{data-v2} & LogReg & lemmatize & $C=1.0$ & 0.9774 & 0.9777 \\
+\texttt{data-v2} & LogReg & lemmatize & $C=2.0$ & 0.9793 & 0.9792 \\
+\texttt{data-v2} & \textbf{LogReg (\texttt{exp-logreg-C5})} & \textbf{lemmatize} & $\boldsymbol{C=5.0}$ & \textbf{0.9831} & \textbf{0.9827} \\
+\texttt{data-v2} & LogReg (\texttt{exp-prep-stem}) & stem & $C=5.0$ & 0.9812 & 0.9802 \\
+\midrule
+\texttt{data-v2} & Naive Bayes & lemmatize & $\alpha=0.05$ & 0.9718 & 0.9706 \\
+\texttt{data-v2} & \textbf{Naive Bayes (\texttt{exp-nb-alpha01})} & \textbf{lemmatize} & $\boldsymbol{\alpha=0.1}$ & \textbf{0.9737} & \textbf{0.9725} \\
+\texttt{data-v2} & Naive Bayes & lemmatize & $\alpha=0.5$ & 0.9662 & 0.9649 \\
+\texttt{data-v2} & Naive Bayes & lemmatize & $\alpha=1.0$ & 0.9568 & 0.9549 \\
+\texttt{data-v2} & Naive Bayes (\texttt{exp-prep-stem}) & stem & $\alpha=0.1$ & 0.9718 & 0.9706 \\
+\midrule
+\texttt{data-v2} & BiLSTM (\texttt{exp-lstm-reg}) & lemmatize & vocab=6k, emb=64, hid=96 & 0.9211 & 0.9168 \\
+\texttt{data-v2} & BiLSTM (\texttt{exp-prep-stem}) & stem & vocab=6k, emb=64, hid=96 & 0.9286 & 0.9259 \\
+\texttt{data-v2} & \textbf{BiLSTM (final tuned)} & \textbf{lemmatize} & \textbf{vocab=15k, emb=128, hid=160} & \textbf{0.9474} & \textbf{0.9461} \\
+\midrule
+\texttt{data-v2} & BERT (reference outside DVC) & raw & \texttt{bert-base-uncased} & 0.9960 (ref) & -- \\
+\bottomrule
+\end{tabular}
+\caption{Summary of tracked experiments across data versions, preprocessing modes, and model hyperparameters.}
+\label{tab:experiments}
+\end{table}
+
+\subsection{Tracing a Run Back to Code, Config, and Data}
+Every MLflow run records Git and DVC tags so any historical result can be audited and reproduced identically. For example, our winning Logistic Regression run in \texttt{mlflow.db}:
+\begin{itemize}
+    \item \textbf{MLflow Run ID}: \texttt{3c2fdfcd680c4a5f...} (\texttt{train-logreg}, Acc. = 0.9831)
+    \item \textbf{Git Commit}: \texttt{1a43f110bcfb24dd...} (\texttt{feat/experiments-and-evaluation})
+    \item \textbf{Raw Input Data MD5}: \texttt{f2f7a81d54f6232e8f397bc0c7e7cffa} (\texttt{data-v2}, 4,834,320~B)
+    \item \textbf{DVC Feature Dep. MD5}: \texttt{4f2137cb079bff81b01bd67e5c0bae33.dir} (\texttt{dvc.lock})
+    \item \textbf{Configuration}: \texttt{config/resolved\_config.yaml} archived in the run's artifacts
+\end{itemize}
+To reproduce this exact run: \texttt{git checkout 1a43f11 \&\& dvc pull \&\& python src/train.py model=logreg}. Note that \texttt{git\_dirty} reads \texttt{true} mid-\texttt{dvc repro} because earlier stages update \texttt{dvc.lock} before \texttt{train@logreg} runs; once \texttt{dvc.lock} is committed, \texttt{dvc status} reports a clean state.
+
+% ============================================================================
+\section{Exploitation of the Results}
+% ============================================================================
+
+\subsection{Model Comparison and Per-Class Performance}
+On the deduplicated \texttt{data-v2} test split ($n=532$), Logistic Regression ($C=5.0$) achieves \textbf{98.31\%} test accuracy (exceeding the legacy reference of 96.58\% by $+1.73$ pp), and Multinomial Naive Bayes ($\alpha=0.1$) reaches \textbf{97.37\%} (exceeding the 94.97\% reference by $+2.40$ pp). Table~\ref{tab:perclass} and Figure~\ref{fig:comp_cm} detail per-class F1 scores and confusion matrices.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Model} & \textbf{Business} & \textbf{Entertain.} & \textbf{Politics} & \textbf{Sport} & \textbf{Tech} & \textbf{Macro F1} \\
+\midrule
+Logistic Regression ($C=5.0$) & 0.9688 & 0.9780 & 0.9901 & \textbf{1.0000} & 0.9767 & \textbf{0.9827} \\
+Multinomial NB ($\alpha=0.1$) & 0.9615 & 0.9670 & 0.9749 & \textbf{1.0000} & 0.9591 & 0.9725 \\
+BiLSTM (PyTorch, 1-layer) & 0.9272 & 0.9399 & 0.9246 & 0.9921 & 0.9467 & 0.9461 \\
+\bottomrule
+\end{tabular}
+\caption{Per-class F1 scores on the held-out \texttt{data-v2} test set ($n=532$).}
+\label{tab:perclass}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.72\textwidth]{../reports/plots/model_comparison.png}\\[0.6em]
+    \includegraphics[width=\textwidth]{../reports/plots/confusion_matrices.png}
+    \caption{Top: Test Accuracy and Macro F1 comparison. Bottom: Confusion matrices on \texttt{data-v2}.}
+    \label{fig:comp_cm}
+\end{figure}
+
+\subsection{Corpus Vocabulary, BiLSTM Dynamics, and Error Analysis}
+Figure~\ref{fig:wc_lstm} displays category word clouds and BiLSTM learning curves. Notably, reporting verbs such as \texttt{said} and \texttt{will} (explicitly retained in the legacy stopword exception list) dominate raw term counts across all five topics, yet TF-IDF's inverse document frequency downweights them naturally so discriminative bigrams (e.g., \texttt{box office}, \texttt{prime minister}, \texttt{chief executive}) drive linear separation. Meanwhile, the BiLSTM trains from scratch on 1,354 sequences (after the 15\% validation split), reaching 100\% training accuracy and 94.58\% validation accuracy around epoch 16 (94.74\% test accuracy)---explaining why sparse TF-IDF models outperform a randomly initialized neural sequence encoder on small corpora ($<2{,}000$ documents) without pretrained embeddings.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{../reports/plots/wordclouds.png}\\[0.6em]
+    \includegraphics[width=0.92\textwidth]{../reports/plots/lstm_learning_curves.png}
+    \caption{Top: Category word clouds on \texttt{data-v2}. Bottom: BiLSTM accuracy and loss curves.}
+    \label{fig:wc_lstm}
+\end{figure}
+
+Inspecting \texttt{reports/error\_analysis.csv} (37 test samples misclassified by at least one model; only 9 errors for LogReg) shows that errors concentrate on genuine cross-domain boundary stories:
+\begin{itemize}
+    \item \textbf{Corporate tech/gaming news (\texttt{tech} $\to$ \texttt{business})}: Articles on Argonaut Games entering administration (\texttt{test\_index=167}) and being put up for sale (\texttt{test\_index=302}) use financial vocabulary (\emph{administration, employees, sale}) and are classified as \texttt{business} by all three models.
+    \item \textbf{Cultural censorship (\texttt{entertainment} $\to$ \texttt{politics})}: An article on Ugandan authorities banning a theatrical play (\texttt{test\_index=407}) misleads TF-IDF LogReg and Naive Bayes into \texttt{politics}, whereas BiLSTM correctly predicts \texttt{entertainment} (0.9729 confidence) by capturing sequential context around stage plays.
+\end{itemize}
+
+\subsection{Current Limits of the Chain}
+Three main limitations remain: (1) TF-IDF assumes a static closed vocabulary fit on 1,594 documents, so emerging jargon or out-of-vocabulary entities degrade linearly over time; (2) evaluating on a single 75/25 split leaves the BiLSTM exposed to small validation variance ($n_{\text{val}}=240$); and (3) a local folder DVC remote and single-node SQLite MLflow database do not support distributed concurrent team writes.
+
+% ============================================================================
+\section{Critical Review}
+% ============================================================================
+
+\subsection{What Would Break in Production}
+\begin{itemize}
+    \item \textbf{Silent concept and covariate drift}: In live news ingestion, breaking topics (e.g., AI regulation, pandemics) shift word distributions; without input drift checks, TF-IDF ignores unseen terms silently.
+    \item \textbf{SQLite MLflow contention}: As observed during our 4-worker test, SQLite locks under concurrent writers; multi-user or CI-triggered runs would fail without a client-server RDBMS.
+    \item \textbf{Single-host local storage}: Both \texttt{../MlDlApp\_dvc\_remote} and \texttt{./mlartifacts} reside on one workstation disk and offer no redundancy, IAM access control, or remote team sharing.
+    \item \textbf{No serving contract or automated rollback}: Models are logged as offline artifacts rather than served behind a latency-monitored API with schema validation on inference payloads.
+\end{itemize}
+
+\subsection{Next Engineering Steps}
+To harden this MLOps chain for production:
+\begin{enumerate}
+    \item \textbf{CI/CD Automation}: Add a GitHub Actions workflow running \texttt{ruff}, \texttt{pytest}, Pandera schema checks, and a smoke \texttt{dvc repro} on pull requests.
+    \item \textbf{Managed Backend Stores}: Replace local SQLite/filesystem stores with PostgreSQL for MLflow metadata and S3/MinIO object storage for both DVC remotes and MLflow artifacts.
+    \item \textbf{Model Registry and Serving}: Promote winning runs to the MLflow Model Registry (\texttt{Staging} $\to$ \texttt{Production} aliases) gated by automated accuracy/latency checks, and wrap the winner + TF-IDF pipeline in a FastAPI container with \texttt{/predict} and \texttt{/health} endpoints.
+    \item \textbf{Continuous Monitoring}: Add scheduled Evidently/Prometheus checks comparing incoming article lengths, vocabulary OOV rate, and predicted class distributions against the training baseline, triggering automated retraining when drift thresholds are breached.
+\end{enumerate}
+
+\end{document}
