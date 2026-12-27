@@ -18,34 +18,34 @@ venv/
 Thumbs.db
 
 # Data & Models (managed by DVC)
-data/raw/*.csv
-data/prepared/
-data/features/
-models/
+/data/raw/*.csv
+/data/prepared/
+/data/features/
+/models/
 *.h5
 *.pt
 *.joblib
 
 # DVC local config & remotes
-.dvc/config.local
-.dvc/tmp/
-.dvc/cache/
+/.dvc/config.local
+/.dvc/tmp/
+/.dvc/cache/
 dvc_remote*/
 *.zip
 
 # Hydra run outputs
-outputs/
-multirun/
+/outputs/
+/multirun/
 
 # MLflow local tracking & artifacts
-mlruns/
-mlartifacts/
-mlflow_data/
-mlflow.db
-mlflow.db-*
-mlflow_fallback.db
-mlflow_fallback.db-*
-HANDOFF.md
+/mlruns/
+/mlartifacts/
+/mlflow_data/
+/mlflow.db
+/mlflow.db-*
+/mlflow_fallback.db
+/mlflow_fallback.db-*
+/HANDOFF.md
 
 # LaTeX intermediates
 report/*.aux
