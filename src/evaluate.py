@@ -104,6 +104,7 @@ def generate_wordclouds(
     train_df: pd.DataFrame,
     class_names: list[str],
     cfg_eval: DictConfig,
+    seed: int,
     out_path: Path,
 ) -> None:
     """Generate a 5-panel word cloud visualization for each BBC news topic."""
@@ -119,7 +120,7 @@ def generate_wordclouds(
             height=int(cfg_eval.wordcloud_height),
             max_words=int(cfg_eval.wordcloud_max_words),
             background_color=str(cfg_eval.wordcloud_background_color),
-            random_state=42,
+            random_state=seed,
         ).generate(corpus if corpus.strip() else cat)
         flat_axes[idx].imshow(wc, interpolation="bilinear")
         flat_axes[idx].set_title(f"Category: {cat}", fontsize=13, fontweight="bold")
@@ -236,7 +237,7 @@ def main(cfg: DictConfig) -> None:
 
     generate_model_comparison_plot(summary_rows, comp_plot)
     generate_combined_confusion_matrices(predictions, metrics_by_model, class_names, cm_plot)
-    generate_wordclouds(train_df, class_names, cfg.evaluate, wc_plot)
+    generate_wordclouds(train_df, class_names, cfg.evaluate, int(cfg.seed), wc_plot)
 
     lstm_hist_path = models_dir / "lstm" / "history.json"
     if lstm_hist_path.exists():

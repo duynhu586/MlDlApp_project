@@ -409,8 +409,8 @@ stages:
       nfiles: 5
     - path: src/evaluate.py
       hash: md5
-      md5: 16ea21c0aa577699ab48fd146f449bb4
-      size: 10625
+      md5: dd2006cef67dd6cb8ee27b7a83413c38
+      size: 10657
     - path: src/train.py
       hash: md5
       md5: b9c00b8f400749472c421b5ca5173ee8

@@ -40,10 +40,12 @@ multirun/
 # MLflow local tracking & artifacts
 mlruns/
 mlartifacts/
+mlflow_data/
 mlflow.db
 mlflow.db-*
 mlflow_fallback.db
 mlflow_fallback.db-*
+HANDOFF.md
 
 # LaTeX intermediates
 report/*.aux
